@@ -42,6 +42,7 @@ input,select{background:#101827;color:white;border:1px solid #465873;border-radi
 <div class="grid" id="buttons"></div>
 </div>
 
+ 
 <div class="card">
 <h2>Today's entries</h2>
 <div id="entries" class="muted">No entries yet.</div>
