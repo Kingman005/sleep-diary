@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101827">
+<title>My Sleep Diary</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101827;color:#f3f5fa;font-family:Arial,sans-serif;padding:20px}
+main{max-width:600px;margin:auto}
+h1{font-size:27px;margin-bottom:5px}
+p{color:#aab6ca;font-size:14px}
+.card{background:#1b2739;padding:17px;border-radius:17px;margin:15px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{background:#293950;color:white;border:1px solid #3b4d67;border-radius:12px;padding:15px 10px;font-size:14px;cursor:pointer}
+button:active{background:#42618b}
+button small{display:block;color:#b7c7df;margin-top:5px}
+h2{font-size:17px}
+.entry{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #344258;padding:12px 0;gap:8px}
+.entry:last-child{border:0}
+.entry button{padding:8px;font-size:12px}
+input,select{background:#101827;color:white;border:1px solid #465873;border-radius:8px;padding:10px;width:100%;margin:6px 0 12px}
+.primary{background:#416da9}
+.muted{color:#aab6ca;font-size:12px}
+.actions{display:flex;gap:8px;flex-wrap:wrap}
+.actions button{flex:1}
+</style>
+</head>
+<body>
+<main>
+<h1>🌙 My Sleep Diary</h1>
+<p>Your daily sleep record</p>
+
+<div class="card">
+<h2 id="today"></h2>
+<p>Tap an event to automatically record the current time.</p>
+</div>
+
+<div class="card">
+<h2>Record an event</h2>
+<div class="grid" id="buttons"></div>
+</div>
+
+<div class="card">
+<h2>Today's entries</h2>
+<div id="entries" class="muted">No entries yet.</div>
+<button class="primary" style="width:100%;margin-top:12px" onclick="manual()">＋ Add manually</button>
+</div>
+
+<div class="card">
+<h2>Diary history</h2>
+<div id="history"></div>
+<div class="actions" style="margin-top:12px">
+<button class="primary" onclick="exportCSV()">Export CSV for GP</button>
+<button onclick="clearAll()">Clear diary</button>
+</div>
+</div>
+
+<div class="card">
+<p>Entries are saved on this device. Export a backup regularly. Keep following your GP's instructions.</p>
+</div>
+</main>
+
+<script>
+const events=[
+"Woke up",
+"Left for work",
+"Returned from work",
+"Started nap",
+"Finished nap",
+"No nap today",
+"Went to bed",
+"Fell asleep"
+];
+
+const KEY="mySleepDiary";
+let data=JSON.parse(localStorage.getItem(KEY)||"[]");
+
+const today=()=>{
+ const d=new Date();
+ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+};
+
+const timeNow=()=>{
+ const d=new Date();
+ return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");
+};
+
+const save=()=>{
+ localStorage.setItem(KEY,JSON.stringify(data));
+ render();
+};
+
+document.getElementById("today").textContent=
+ new Date().toLocaleDateString(undefined,{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+
+document.getElementById("buttons").innerHTML=events.map((e,i)=>
+ `<button onclick="record(${i})">${["☀️","🚶","🏠","😴","🌤️","🚫","🛏️","🌙"][i]}<small>${e}</small></button>`
+).join("");
+
+function record(i){
+ data.push({
+ id:Date.now()+Math.random(),
+ event:events[i],
+ date:today(),
+ time:timeNow()
+ });
+ save();
+}
+
+function manual(){
+ const event=prompt("Event:\n"+events.join("\n"));
+ if(!events.includes(event))return;
+ const date=prompt("Date (YYYY-MM-DD)",today());
+ if(!date)return;
+ const time=prompt("Time (24-hour HH:MM)",timeNow());
+ if(!time || !/^\d{2}:\d{2}$/.test(time))return;
+ data.push({id:Date.now()+Math.random(),event,date,time});
+ save();
+}
+
+function edit(id){
+ const e=data.find(x=>x.id==id);
+ if(!e)return;
+ const date=prompt("Date (YYYY-MM-DD)",e.date);
+ if(!date)return;
+ const time=prompt("Time (HH:MM)",e.time);
+ if(!time || !/^\d{2}:\d{2}$/.test(time))return;
+ const event=prompt("Event",e.event);
+ if(!events.includes(event))return;
+ e.date=date;e.time=time;e.event=event;
+ save();
+}
+
+function removeEntry(id){
+ if(confirm("Delete this entry?")){
+ data=data.filter(x=>x.id!=id);
+ save();
+ }
+}
+
+function render(){
+ const t=today();
+ const entries=document.getElementById("entries");
+ const todays=data.filter(x=>x.date===t).sort((a,b)=>a.time.localeCompare(b.time));
+
+ entries.innerHTML=todays.length?todays.map(e=>`
+ <div class="entry">
+ <span>${e.event}<br><strong>${e.time}</strong></span>
+ <span>
+ <button onclick="edit(${e.id})">Edit</button>
+ <button onclick="removeEntry(${e.id})">Delete</button>
+ </span>
+ </div>`).join(""):"No entries recorded today.";
+
+ const dates=[...new Set(data.map(x=>x.date))].sort().reverse();
+ document.getElementById("history").innerHTML=dates.map(d=>`
+ <div class="entry">
+ <span>${d}<br><small>${data.filter(x=>x.date===d).length} entries</small></span>
+ <button onclick="viewDay('${d}')">View</button>
+ </div>`).join("")||"No previous records.";
+}
+
+function viewDay(date){
+ const list=data.filter(x=>x.date===date).sort((a,b)=>a.time.localeCompare(b.time));
+ const choice=prompt(date+"\n"+list.map((e,i)=>(i+1)+". "+e.time+" - "+e.event).join("\n")+"\n\nEnter a number to edit:");
+ if(choice && list[Number(choice)-1])edit(list[Number(choice)-1].id);
+}
+
+function exportCSV(){
+ const rows=[["Date","Time","Event"],
+ ...data.slice().sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ .map(e=>[e.date,e.time,e.event])];
+
+ const csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+ const blob=new Blob([csv],{type:"text/csv"});
+ const url=URL.createObjectURL(blob);
+ const a=document.createElement("a");
+ a.href=url;a.download="sleep-diary.csv";a.click();
+ URL.revokeObjectURL(url);
+}
+
+function clearAll(){
+ if(confirm("Are you sure? This deletes ALL diary entries.")){
+ data=[];save();
+ }
+}
+
+render();
+</script>
+</body>
+</html>
